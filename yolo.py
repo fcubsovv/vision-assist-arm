@@ -102,7 +102,6 @@ class StateControl:
             fps = 1000 / inference_time  # Convert to milliseconds
             text = f'FPS: {fps:.1f}'
 
-            self.target_object = None
             # self.identify_target_object(results[0].boxes)
             self.identify_target_object(results[0].boxes)
 
@@ -115,10 +114,6 @@ class StateControl:
                 cv2.putText(annotated_frame, "Selected", (int(x1), int(y1)-10),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
 
-                # Draw line from object center to image center
-                obj_center_x, obj_center_y = self.target_object.coordinates
-                cv2.line(annotated_frame, (int(obj_center_x), int(obj_center_y)),
-                         (center_x, center_y), (0, 255, 255), 2)
             else:
                 annotated_frame = results[0].plot()
 
