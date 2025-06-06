@@ -14,16 +14,15 @@ picam2.start()
 
 # Load YOLOv8
 model = YOLO("yolov8s-world.pt")
-
-# states declaration
+# for bettrer work using the nncn model
+# model = YOLO("yolov8n_ncnn_model")
 
 
 @enum.unique
-class States(enum.IntEnum):
+class States(enum.IntEnum):  # states declaration
     IDLE = 0
     LISTENING = auto()
-    DETECTING = auto()
-    ADJUSTMENT = auto()
+    AIMING = auto()
     MOVING = auto()
     GRIPPING = auto()
     DELIVERING = auto()
@@ -31,11 +30,12 @@ class States(enum.IntEnum):
 
 
 class TargetObject():
-    def __init__(self, object_name="glasses", object_ordinate=None, object_abscissa=None, coordinates=[]):
+    def __init__(self, object_name="glasses", object_ordinate=None, object_abscissa=None, coordinates=[], on_the_cross=false):
         self.name = object_name
         self.ordinate = object_ordinate
         self.abscissa = object_abscissa
         self.coordinates = coordinates
+        self.on_the_cross = on_the_cross
 
     def change_ordinate(self, speed=1):
         self.ordinate += speed
@@ -56,6 +56,7 @@ class StateControl:
     def __init__(self):
         self.state = States.IDLE
         self.target_object = TargetObject()
+        self.image_size = 160
 
     def execute_state(self):
         if self.state == States.IDLE:
@@ -83,7 +84,7 @@ class StateControl:
         # using google voice to text
         pass
 
-    def handle_detecting(self):
+    def handle_aiming(self):
         model.set_classes([self.target_object.name])
         while True:
             # Capture a frame from the camera
@@ -93,7 +94,7 @@ class StateControl:
 
             # Run YOLO model on the captured frame and store the results
             results = model(frame_rgb, imgsz=320)
-            center_x, center_y = 160, 160
+            center_x, center_y = self.image_size, self.image_size
             # Output the visual detection data
             annotated_frame = results[0].plot()
 
@@ -102,6 +103,7 @@ class StateControl:
             fps = 1000 / inference_time  # Convert to milliseconds
             text = f'FPS: {fps:.1f}'
 
+            detected_objects = results[0].boxes.cls.tolist()
             # self.identify_target_object(results[0].boxes)
             self.identify_target_object(results[0].boxes)
 
@@ -144,9 +146,6 @@ class StateControl:
         # Close all windows
         cv2.destroyAllWindows()
 
-    def handle_adjustment(self):
-        pass
-
     def handle_moving(self):
         pass
 
@@ -164,10 +163,20 @@ class StateControl:
         print(f"Transitioning from {self.state.name} to {next_state.name}")
         self.state = next_state
 
-    def identify_target_object(self, detections):
+    # return if an object is even seen
+    def if_target_obj_detected(self, detections):
+        class_ids = detections.cls.cpu().numpy().astype(int)
+        detected_classes = [model.names[class_id] for class_id in class_ids]
+        if self.target_object.name in detected_classes:
+            return True
+        else:
+            return False
+
+    def identify_target_object(self, detections):  # redo
         if len(detections) > 0:
             # Find the maximum confidence value
             max_confidence = detections.conf.max().item()
+            center_x, center_y = self.image_size, self.image_size
 
             # Get all detections with this maximum confidence
             max_conf_detections = [
@@ -179,7 +188,7 @@ class StateControl:
                 x1, y1, x2, y2 = detection.xyxy[0].tolist()
                 self.target_object.ordinate = (y1+y2)/2
                 self.target_object.abscissa = (x1+x2)/2
-                self.target_object.name = model.names[int(
+                self.target_object.name = model.names[int(  # comment this for yolo nncn
                     detection.cls[0].item())]
                 self.target_object.coordinates = [x1, y1, x2, y2]
             # If multiple detections with same max confidence
@@ -192,7 +201,7 @@ class StateControl:
                 x1, y1, x2, y2 = closest_detection.xyxy[0].tolist()
                 self.target_object.ordinate = (y1+y2)/2
                 self.target_object.abscissa = (x1+x2)/2
-                self.target_object.name = model.names[int(
+                self.target_object.name = model.names[int(  # comment this for yolo nncn
                     detection.cls[0].item())]
                 self.target_object.coordinates = [x1, y1, x2, y2]
        # self.target_object.ordinate =
