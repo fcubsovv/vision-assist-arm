@@ -4,6 +4,11 @@ import cv2
 from picamera2 import Picamera2
 from ultralytics import YOLO
 
+def convert_to_center_coordinates(x, y, width, height):
+    """Convert from top-left origin to center origin coordinates"""
+    center_x = x - (width / 2)
+    center_y = (height / 2) - y  # Note: y is inverted to make up positive
+    return center_x, center_y
 # Set up the camera with Picam
 picam2 = Picamera2()
 picam2.preview_configuration.main.size = (1280, 1280)
@@ -16,8 +21,8 @@ picam2.start()
 #model = YOLO("yolov8s-world.pt")
 # for bettrer work using the nncn model
 # Load the exported NCNN model
+#model = YOLO("yolov10n.pt")
 model = YOLO("yolov10n.pt")
-
 name_to_id = {v: k for k, v in model.names.items()}
 
 @enum.unique
@@ -49,15 +54,13 @@ class StateControl:
     def __init__(self):
         self.state = States.IDLE
         self.target_object = TargetObject()
-        self.image_size = 160
+        self.image_size = 320
 
     def execute_state(self):
         if self.state == States.IDLE:
             self.handle_idle()
         elif self.state == States.AIMING:
             self.handle_aiming()
-        elif self.state == States.ADJUSTMENT:
-            self.handle_adjustment()
         elif self.state == States.MOVING:
             self.handle_moving()
         elif self.state == States.GRIPPING:
@@ -82,6 +85,21 @@ class StateControl:
             # Create a clean copy for our custom annotations
             annotated_frame = frame.copy()
             
+            height,width = annotated_frame.shape[:2]
+            center_x,center_y = width//2, height//2
+            cross_size = 20
+            cross_thickness = 2
+            cv2.line(annotated_frame, 
+                (center_x - cross_size, center_y), 
+                (center_x + cross_size, center_y), 
+                (0, 0, 255), cross_thickness)
+        
+        # Vertical line
+            cv2.line(annotated_frame, 
+                (center_x, center_y - cross_size), 
+                (center_x, center_y + cross_size), 
+                (0, 0, 255), cross_thickness)
+            
             if self.if_target_obj_detected(results[0].boxes):
                 self.identify_target_object_coordinates(results[0].boxes)
                 
@@ -94,7 +112,7 @@ class StateControl:
                                   (0, 255, 0), 2)  # Green rectangle
                     
                     # Add label if desired
-                    label = f"{self.target_object.name}"
+                    label = f"{self.target_object.name} {self.target_object.abscissa} {self.target_object.ordinate}"
                     cv2.putText(annotated_frame, label, 
                                (int(x1), int(y1)-10),
                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, 
@@ -153,27 +171,35 @@ class StateControl:
         boxes_array = detections.xyxy.cpu().numpy()
         confidences = detections.conf.cpu().numpy()
         class_ids = detections.cls.cpu().numpy().astype(int)
+        frame = picam2.capture_array()
+        height, width = frame.shape[:2]
+        
         
         detected_targets = []
         for box, conf, cls_id in zip(boxes_array, confidences, class_ids):
             if cls_id == self.target_object.class_id:
+                x_center = (box[0] + box[2])/2
+                y_center = (box[1]+box[3])/2
+                center_x,center_y = convert_to_center_coordinates(x_center, y_center, width, height)
                 detected_targets.append({
                     'coordinates' : box,#[x1,y1,x2,y2]
-                    'confidence' : conf
+                    'confidence' : conf,
+                    'abscissa' : center_x,
+                    'ordinate' : center_y
                     })
         target_object = max(detected_targets, key=lambda x: x["confidence"])
-        self.target_object.abscissa = (target_object["coordinates"][0] + target_object["coordinates"][2])/2
+        self.target_object.abscissa = target_object['abscissa']
+        self.target_object.ordinate = target_object['ordinate']
         
-        self.target_object.ordinata = (target_object["coordinates"][1] + target_object["coordinates"][3])/2
+        self.target_object.ordinate = (target_object["coordinates"][1] + target_object["coordinates"][3])/2
         
         self.target_object.coordinates = target_object["coordinates"]
         
-        if self.target_object.abscissa == 0 and self.target_objects.ordinata == 0:
-            self.target_object.on_the_cross = True
-        # self.target_object.ordinate =
+        tolerance = 12
+        self.target_object.on_the_cross = (abs(self.target_object.abscissa) <= tolerance and abs(self.target_object.ordinate)<=tolerance)
 
 
 # Create controller instance
 controller = StateControl()
-controller.set_target_object_name("bottle")
+#controller.set_target_object_name("bottle")
 controller.handle_aiming()
