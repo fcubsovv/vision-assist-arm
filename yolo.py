@@ -4,15 +4,16 @@ import cv2
 from picamera2 import Picamera2
 from ultralytics import YOLO
 
-def convert_to_center_coordinates(x, y, width, height):
-    """Convert from top-left origin to center origin coordinates"""
+def convert_to_center_angles_coordinates(x, y, width, height):
+    #Convert from top-left origin to center origin angles_coordinates 
     center_x = x - (width / 2)
     center_y = (height / 2) - y  # Note: y is inverted to make up positive
     return center_x, center_y
+
 # Set up the camera with Picam
 picam2 = Picamera2()
 picam2.preview_configuration.main.size = (1280, 1280)
-picam2.preview_configuration.main.format = "BGR888"
+picam2.preview_configuration.main.format = "RGB888"
 picam2.preview_configuration.align()
 picam2.configure("preview")
 picam2.start()
@@ -31,29 +32,21 @@ class States(enum.IntEnum):  # states declaration
     DELIVERING = auto()
     ERROR = auto()
 
-tolerance = 20
+tolerance = 30
 image_size = 320
 
 class TargetObject():
-    def __init__(self, object_name="person", object_ordinate=None, object_abscissa=None, coordinates=[], on_ordinate = False, on_abscissa = False):
+    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross = False):
         self.name = object_name
         self.class_id = name_to_id[object_name]
-        self.ordinate = object_ordinate
-        self.abscissa = object_abscissa
-        self.coordinates = coordinates
-        self.on_ordinate = on_ordinate
-        self.on_abscissa = on_abscissa
+        self.angles_coordinates = angles_coordinates
+        self.center_coordinates = [object_abscissa, object_ordinate]
+        self.on_cross = on_cross
     #methods 
-    def change_ordinate(self, speed=1):
-        pass
-
-    def change_abscissa(self, speed=1):
-        pass
-    def set_if_on_axes(self):#sets on_ordinate/on_abcissa
-        self.on_ordinate = abs(self.ordinate) <= tolerance
-        self.on_abscissa = abs(self.abscissa) <= tolerance
+    def set_if_on_cross(self):#set if in target area
+        self.on_cross = abs(self.center_coordinates[0]) <= tolerance and abs(self.center_coordinates[1])<= tolerance
             
-    def identify_target_object_coordinates(self, detections):  # if there is target object, if such=> get abscissa, ordinata, coordinates: may occur an error if there are several with the same confidence
+    def identify_target_object_position(self, detections):  # if there is target object, if such=> get abscissa, ordinata, angles_coordinates: may occur an error if there are several with the same confidence
         boxes_array = detections.xyxy.cpu().numpy()
         confidences = detections.conf.cpu().numpy()
         class_ids = detections.cls.cpu().numpy().astype(int)
@@ -66,18 +59,16 @@ class TargetObject():
             if cls_id == self.class_id:
                 x1, y1,x2,y2 = box
                 x_center = (x1 + x2)/2
-                y_center = (y1+y2)/2
-                center_x,center_y = convert_to_center_coordinates(x_center, y_center, width, height)
+                y_center = (y1 + y2)/2
+                center_x,center_y = convert_to_center_angles_coordinates(x_center, y_center, width, height)
                 detected_targets.append({
-                    'coordinates' : box,#[x1,y1,x2,y2]
+                    'angles_coordinates' : box,#[x1,y1,x2,y2]
                     'confidence' : conf,
-                    'abscissa' : center_x,
-                    'ordinate' : center_y
+                    'center_coordinates' : [center_x,center_y]
                     })
         target = max(detected_targets, key=lambda x: x["confidence"])
-        self.abscissa = target['abscissa']
-        self.ordinate = target['ordinate']
-        self.coordinates = target["coordinates"]
+        self.center_coordinates = target['center_coordinates']
+        self.angles_coordinates = target["angles_coordinates"]
 
 class StateControl:
     def __init__(self):
@@ -128,11 +119,11 @@ class StateControl:
                 (center_x, center_y + cross_size), 
                 (0, 0, 255), cross_thickness)
             
-            if self.if_target_obj_detected(results[0].boxes):#if detected objects with id of target object< identify the coordinates of target object
-                self.target_object.identify_target_object_coordinates(results[0].boxes)
+            if self.if_target_obj_detected(results[0].boxes):#if detected objects with id of target object< identify the angles_coordinates of target object
+                self.target_object.identify_target_object_position(results[0].boxes)
                 #Only draw the target object, draw diagonals and the rectangle
-                if hasattr(self.target_object, 'coordinates'):
-                    x1, y1, x2, y2 = self.target_object.coordinates
+                if hasattr(self.target_object, 'angles_coordinates'):
+                    x1, y1, x2, y2 = self.target_object.angles_coordinates
                     cv2.rectangle(annotated_frame, 
                                   (int(x1), int(y1)), 
                                   (int(x2), int(y2)),
@@ -148,13 +139,15 @@ class StateControl:
                         (int(x2), int(y1)),
                         (255, 0, 0), 2)  # Bottom-left to top-right
                     # Add label if desired
-                    label = f"{self.target_object.name} {self.target_object.abscissa} {self.target_object.ordinate}"
+                    self.target_object.set_if_on_cross()
+                    label = f"{self.target_object.name} {self.target_object.center_coordinates} {self.target_object.on_cross}"
                     cv2.putText(annotated_frame, label, 
                                (int(x1), int(y1)-10),
                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, 
                                (0, 255, 0), 2)
                     
-
+            #self.target_object.set_if_on_axes()
+            
             # Show FPS (kept from your original code)
             inference_time = results[0].speed['inference']
             fps = 1000 / inference_time
