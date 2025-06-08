@@ -17,10 +17,7 @@ picam2.preview_configuration.align()
 picam2.configure("preview")
 picam2.start()
 
-# Load YOLOv8
-#model = YOLO("yolov8s-world.pt")
-# for bettrer work using the nncn model
-# Load the exported NCNN model
+
 #model = YOLO("yolov10n.pt")
 model = YOLO("yolov10n.pt")
 name_to_id = {v: k for k, v in model.names.items()}
@@ -34,27 +31,58 @@ class States(enum.IntEnum):  # states declaration
     DELIVERING = auto()
     ERROR = auto()
 
+tolerance = 20
+image_size = 320
 
 class TargetObject():
-    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, coordinates=[], on_the_cross = False):
+    def __init__(self, object_name="person", object_ordinate=None, object_abscissa=None, coordinates=[], on_ordinate = False, on_abscissa = False):
         self.name = object_name
         self.class_id = name_to_id[object_name]
         self.ordinate = object_ordinate
         self.abscissa = object_abscissa
         self.coordinates = coordinates
-        self.on_the_cross = on_the_cross
-
+        self.on_ordinate = on_ordinate
+        self.on_abscissa = on_abscissa
+    #methods 
     def change_ordinate(self, speed=1):
-        self.ordinate += speed
+        pass
 
     def change_abscissa(self, speed=1):
-        self.abscissa += speed
+        pass
+    def set_if_on_axes(self):#sets on_ordinate/on_abcissa
+        self.on_ordinate = abs(self.ordinate) <= tolerance
+        self.on_abscissa = abs(self.abscissa) <= tolerance
+            
+    def identify_target_object_coordinates(self, detections):  # if there is target object, if such=> get abscissa, ordinata, coordinates: may occur an error if there are several with the same confidence
+        boxes_array = detections.xyxy.cpu().numpy()
+        confidences = detections.conf.cpu().numpy()
+        class_ids = detections.cls.cpu().numpy().astype(int)
+        frame = picam2.capture_array()
+        #height, width = frame.shape[:2]
+        height, width = frame.shape[:2]
+        
+        detected_targets = []
+        for box, conf, cls_id in zip(boxes_array, confidences, class_ids):
+            if cls_id == self.class_id:
+                x1, y1,x2,y2 = box
+                x_center = (x1 + x2)/2
+                y_center = (y1+y2)/2
+                center_x,center_y = convert_to_center_coordinates(x_center, y_center, width, height)
+                detected_targets.append({
+                    'coordinates' : box,#[x1,y1,x2,y2]
+                    'confidence' : conf,
+                    'abscissa' : center_x,
+                    'ordinate' : center_y
+                    })
+        target = max(detected_targets, key=lambda x: x["confidence"])
+        self.abscissa = target['abscissa']
+        self.ordinate = target['ordinate']
+        self.coordinates = target["coordinates"]
 
 class StateControl:
     def __init__(self):
         self.state = States.IDLE
         self.target_object = TargetObject()
-        self.image_size = 320
 
     def execute_state(self):
         if self.state == States.IDLE:
@@ -80,7 +108,7 @@ class StateControl:
             # Capture a frame from the camera
             frame = picam2.capture_array()
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            results = model(frame_rgb, imgsz=self.image_size)
+            results = model(frame_rgb, imgsz=image_size)
             
             # Create a clean copy for our custom annotations
             annotated_frame = frame.copy()
@@ -100,23 +128,32 @@ class StateControl:
                 (center_x, center_y + cross_size), 
                 (0, 0, 255), cross_thickness)
             
-            if self.if_target_obj_detected(results[0].boxes):
-                self.identify_target_object_coordinates(results[0].boxes)
-                
-                # Only draw the target object
+            if self.if_target_obj_detected(results[0].boxes):#if detected objects with id of target object< identify the coordinates of target object
+                self.target_object.identify_target_object_coordinates(results[0].boxes)
+                #Only draw the target object, draw diagonals and the rectangle
                 if hasattr(self.target_object, 'coordinates'):
                     x1, y1, x2, y2 = self.target_object.coordinates
                     cv2.rectangle(annotated_frame, 
                                   (int(x1), int(y1)), 
                                   (int(x2), int(y2)),
                                   (0, 255, 0), 2)  # Green rectangle
-                    
+                    # Draw diagonals (in blue)
+                    cv2.line(annotated_frame, 
+                        (int(x1), int(y1)), 
+                        (int(x2), int(y2)),
+                        (255, 0, 0), 2)  # Top-left to bottom-right
+                
+                    cv2.line(annotated_frame, 
+                        (int(x1), int(y2)), 
+                        (int(x2), int(y1)),
+                        (255, 0, 0), 2)  # Bottom-left to top-right
                     # Add label if desired
                     label = f"{self.target_object.name} {self.target_object.abscissa} {self.target_object.ordinate}"
                     cv2.putText(annotated_frame, label, 
                                (int(x1), int(y1)-10),
                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, 
                                (0, 255, 0), 2)
+                    
 
             # Show FPS (kept from your original code)
             inference_time = results[0].speed['inference']
@@ -167,36 +204,9 @@ class StateControl:
         else:
             return False
 
-    def identify_target_object_coordinates(self, detections):  # if there is target object, if such=> get abscissa, ordinata, coordinates: may occur an error if there are several with the same confidence
-        boxes_array = detections.xyxy.cpu().numpy()
-        confidences = detections.conf.cpu().numpy()
-        class_ids = detections.cls.cpu().numpy().astype(int)
-        frame = picam2.capture_array()
-        height, width = frame.shape[:2]
+
+ 
         
-        
-        detected_targets = []
-        for box, conf, cls_id in zip(boxes_array, confidences, class_ids):
-            if cls_id == self.target_object.class_id:
-                x_center = (box[0] + box[2])/2
-                y_center = (box[1]+box[3])/2
-                center_x,center_y = convert_to_center_coordinates(x_center, y_center, width, height)
-                detected_targets.append({
-                    'coordinates' : box,#[x1,y1,x2,y2]
-                    'confidence' : conf,
-                    'abscissa' : center_x,
-                    'ordinate' : center_y
-                    })
-        target_object = max(detected_targets, key=lambda x: x["confidence"])
-        self.target_object.abscissa = target_object['abscissa']
-        self.target_object.ordinate = target_object['ordinate']
-        
-        self.target_object.ordinate = (target_object["coordinates"][1] + target_object["coordinates"][3])/2
-        
-        self.target_object.coordinates = target_object["coordinates"]
-        
-        tolerance = 12
-        self.target_object.on_the_cross = (abs(self.target_object.abscissa) <= tolerance and abs(self.target_object.ordinate)<=tolerance)
 
 
 # Create controller instance
