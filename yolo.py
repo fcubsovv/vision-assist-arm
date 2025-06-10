@@ -1,8 +1,10 @@
 import enum
 from enum import auto
 import cv2
+import time
 from picamera2 import Picamera2
 from ultralytics import YOLO
+from distance_sensor import get_distance, cleanup
 
 def convert_to_center_angles_coordinates(x, y, width, height):
     #Convert from top-left origin to center origin angles_coordinates 
@@ -36,15 +38,16 @@ tolerance = 30
 image_size = 320
 
 class TargetObject():
-    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross = False):
+    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross = False, distance = None):
         self.name = object_name
         self.class_id = name_to_id[object_name]
         self.angles_coordinates = angles_coordinates
         self.center_coordinates = [object_abscissa, object_ordinate]
         self.on_cross = on_cross
+        self.distance_to_object = distance
     #methods 
     def set_if_on_cross(self):#set if in target area
-        self.on_cross = abs(self.center_coordinates[0]) <= tolerance and abs(self.center_coordinates[1])<= tolerance
+        self.on_cross = (abs(self.center_coordinates[0]) <= tolerance) and (abs(self.center_coordinates[1])<= tolerance)
             
     def identify_target_object_position(self, detections):  # if there is target object, if such=> get abscissa, ordinata, angles_coordinates: may occur an error if there are several with the same confidence
         boxes_array = detections.xyxy.cpu().numpy()
@@ -69,6 +72,13 @@ class TargetObject():
         target = max(detected_targets, key=lambda x: x["confidence"])
         self.center_coordinates = target['center_coordinates']
         self.angles_coordinates = target["angles_coordinates"]
+    
+    #redo
+    def measure_the_distance(self):#not accurate, write lsm to get more precise data
+        time.sleep(0.5)
+        self.distance_to_object = get_distance()
+        
+        
 
 class StateControl:
     def __init__(self):
@@ -140,11 +150,14 @@ class StateControl:
                         (255, 0, 0), 2)  # Bottom-left to top-right
                     # Add label if desired
                     self.target_object.set_if_on_cross()
-                    label = f"{self.target_object.name} {self.target_object.center_coordinates} {self.target_object.on_cross}"
+                    self.target_object.measure_the_distance()
+                    label = f"{self.target_object.name} {self.target_object.center_coordinates} {self.target_object.on_cross} {self.target_object.distance_to_object}"
                     cv2.putText(annotated_frame, label, 
                                (int(x1), int(y1)-10),
                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, 
                                (0, 255, 0), 2)
+                    if self.target_object.on_cross():
+                        self.handle_aiming_movement()#in the object is not on the cross the robot moves. 
                     
             #self.target_object.set_if_on_axes()
             
@@ -196,6 +209,7 @@ class StateControl:
             return True
         else:
             return False
+ 
 
 
  
