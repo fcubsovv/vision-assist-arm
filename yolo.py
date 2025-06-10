@@ -4,13 +4,15 @@ import cv2
 import time
 from picamera2 import Picamera2
 from ultralytics import YOLO
-from distance_sensor import get_distance, cleanup
+from distance_sensor import get_distance
+
 
 def convert_to_center_angles_coordinates(x, y, width, height):
-    #Convert from top-left origin to center origin angles_coordinates 
+    # Convert from top-left origin to center origin angles_coordinates
     center_x = x - (width / 2)
     center_y = (height / 2) - y  # Note: y is inverted to make up positive
     return center_x, center_y
+
 
 # Set up the camera with Picam
 picam2 = Picamera2()
@@ -21,9 +23,10 @@ picam2.configure("preview")
 picam2.start()
 
 
-#model = YOLO("yolov10n.pt")
+# model = YOLO("yolov10n.pt")
 model = YOLO("yolov10n.pt")
 name_to_id = {v: k for k, v in model.names.items()}
+
 
 @enum.unique
 class States(enum.IntEnum):  # states declaration
@@ -34,51 +37,57 @@ class States(enum.IntEnum):  # states declaration
     DELIVERING = auto()
     ERROR = auto()
 
+
 tolerance = 30
 image_size = 320
 
+
 class TargetObject():
-    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross = False, distance = None):
+    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross=False, distance=None):
         self.name = object_name
         self.class_id = name_to_id[object_name]
         self.angles_coordinates = angles_coordinates
         self.center_coordinates = [object_abscissa, object_ordinate]
         self.on_cross = on_cross
         self.distance_to_object = distance
-    #methods 
-    def set_if_on_cross(self):#set if in target area
-        self.on_cross = (abs(self.center_coordinates[0]) <= tolerance) and (abs(self.center_coordinates[1])<= tolerance)
-            
-    def identify_target_object_position(self, detections):  # if there is target object, if such=> get abscissa, ordinata, angles_coordinates: may occur an error if there are several with the same confidence
+    # methods
+
+    def set_if_on_cross(self):  # set if in target area
+        self.on_cross = (abs(self.center_coordinates[0]) <= tolerance) and (
+            abs(self.center_coordinates[1]) <= tolerance)
+
+    # if there is target object, if such=> get abscissa, ordinata, angles_coordinates: may occur an error if there are several with the same confidence
+    def identify_target_object_position(self, detections):
         boxes_array = detections.xyxy.cpu().numpy()
         confidences = detections.conf.cpu().numpy()
         class_ids = detections.cls.cpu().numpy().astype(int)
         frame = picam2.capture_array()
-        #height, width = frame.shape[:2]
+        # height, width = frame.shape[:2]
         height, width = frame.shape[:2]
-        
+
         detected_targets = []
         for box, conf, cls_id in zip(boxes_array, confidences, class_ids):
             if cls_id == self.class_id:
-                x1, y1,x2,y2 = box
+                x1, y1, x2, y2 = box
                 x_center = (x1 + x2)/2
                 y_center = (y1 + y2)/2
-                center_x,center_y = convert_to_center_angles_coordinates(x_center, y_center, width, height)
+                center_x, center_y = convert_to_center_angles_coordinates(
+                    x_center, y_center, width, height)
                 detected_targets.append({
-                    'angles_coordinates' : box,#[x1,y1,x2,y2]
-                    'confidence' : conf,
-                    'center_coordinates' : [center_x,center_y]
-                    })
+                    'angles_coordinates': box,  # [x1,y1,x2,y2]
+                    'confidence': conf,
+                    'center_coordinates': [center_x, center_y]
+                })
         target = max(detected_targets, key=lambda x: x["confidence"])
         self.center_coordinates = target['center_coordinates']
         self.angles_coordinates = target["angles_coordinates"]
-    
-    #redo
-    def measure_the_distance(self):#not accurate, write lsm to get more precise data
+
+    # redo
+    # not accurate, write lsm to get more precise data
+    def measure_the_distance(self):
         time.sleep(0.5)
         self.distance_to_object = get_distance()
-        
-        
+
 
 class StateControl:
     def __init__(self):
@@ -104,63 +113,66 @@ class StateControl:
         pass
 
     def handle_aiming(self):
-        #model.set_classes([self.target_object.name])
+        # model.set_classes([self.target_object.name])
         while True:
             # Capture a frame from the camera
             frame = picam2.capture_array()
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             results = model(frame_rgb, imgsz=image_size)
-            
+
             # Create a clean copy for our custom annotations
             annotated_frame = frame.copy()
-            
-            height,width = annotated_frame.shape[:2]
-            center_x,center_y = width//2, height//2
+
+            height, width = annotated_frame.shape[:2]
+            center_x, center_y = width//2, height//2
             cross_size = 20
             cross_thickness = 2
-            cv2.line(annotated_frame, 
-                (center_x - cross_size, center_y), 
-                (center_x + cross_size, center_y), 
-                (0, 0, 255), cross_thickness)
-        
+            cv2.line(annotated_frame,
+                     (center_x - cross_size, center_y),
+                     (center_x + cross_size, center_y),
+                     (0, 0, 255), cross_thickness)
+
         # Vertical line
-            cv2.line(annotated_frame, 
-                (center_x, center_y - cross_size), 
-                (center_x, center_y + cross_size), 
-                (0, 0, 255), cross_thickness)
-            
-            if self.if_target_obj_detected(results[0].boxes):#if detected objects with id of target object< identify the angles_coordinates of target object
-                self.target_object.identify_target_object_position(results[0].boxes)
-                #Only draw the target object, draw diagonals and the rectangle
+            cv2.line(annotated_frame,
+                     (center_x, center_y - cross_size),
+                     (center_x, center_y + cross_size),
+                     (0, 0, 255), cross_thickness)
+
+            # if detected objects with id of target object< identify the angles_coordinates of target object
+            if self.if_target_obj_detected(results[0].boxes):
+                self.target_object.identify_target_object_position(
+                    results[0].boxes)
+                # Only draw the target object, draw diagonals and the rectangle
                 if hasattr(self.target_object, 'angles_coordinates'):
                     x1, y1, x2, y2 = self.target_object.angles_coordinates
-                    cv2.rectangle(annotated_frame, 
-                                  (int(x1), int(y1)), 
+                    cv2.rectangle(annotated_frame,
+                                  (int(x1), int(y1)),
                                   (int(x2), int(y2)),
                                   (0, 255, 0), 2)  # Green rectangle
                     # Draw diagonals (in blue)
-                    cv2.line(annotated_frame, 
-                        (int(x1), int(y1)), 
-                        (int(x2), int(y2)),
-                        (255, 0, 0), 2)  # Top-left to bottom-right
-                
-                    cv2.line(annotated_frame, 
-                        (int(x1), int(y2)), 
-                        (int(x2), int(y1)),
-                        (255, 0, 0), 2)  # Bottom-left to top-right
+                    cv2.line(annotated_frame,
+                             (int(x1), int(y1)),
+                             (int(x2), int(y2)),
+                             (255, 0, 0), 2)  # Top-left to bottom-right
+
+                    cv2.line(annotated_frame,
+                             (int(x1), int(y2)),
+                             (int(x2), int(y1)),
+                             (255, 0, 0), 2)  # Bottom-left to top-right
                     # Add label if desired
                     self.target_object.set_if_on_cross()
                     self.target_object.measure_the_distance()
                     label = f"{self.target_object.name} {self.target_object.center_coordinates} {self.target_object.on_cross} {self.target_object.distance_to_object}"
-                    cv2.putText(annotated_frame, label, 
-                               (int(x1), int(y1)-10),
-                               cv2.FONT_HERSHEY_SIMPLEX, 0.9, 
-                               (0, 255, 0), 2)
-                    if self.target_object.on_cross():
-                        self.handle_aiming_movement()#in the object is not on the cross the robot moves. 
-                    
-            #self.target_object.set_if_on_axes()
-            
+                    cv2.putText(annotated_frame, label,
+                                (int(x1), int(y1)-10),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.9,
+                                (0, 255, 0), 2)
+                    if self.target_object.on_cross:
+                        # in the object is not on the cross the robot moves.
+                        self.handle_aiming_movement()
+
+            # self.target_object.set_if_on_axes()
+
             # Show FPS (kept from your original code)
             inference_time = results[0].speed['inference']
             fps = 1000 / inference_time
@@ -170,7 +182,7 @@ class StateControl:
             text_x = annotated_frame.shape[1] - text_size[0] - 10
             text_y = text_size[1] + 10
             cv2.putText(annotated_frame, text, (text_x, text_y),
-                       font, 1, (255, 255, 255), 2, cv2.LINE_AA)
+                        font, 1, (255, 255, 255), 2, cv2.LINE_AA)
 
             cv2.imshow("Camera", annotated_frame)
             if cv2.waitKey(1) == ord("q"):
@@ -190,13 +202,14 @@ class StateControl:
 
     def handle_error(self):
         pass
-    
+
     def handle_aiming_movement(self):
         pass
         # methods
+
     def set_target_object_name(self, name):
         self.target_object.name = name
-        
+
     def transition_to(self, next_state):
         print(f"Transitioning from {self.state.name} to {next_state.name}")
         self.state = next_state
@@ -209,14 +222,9 @@ class StateControl:
             return True
         else:
             return False
- 
-
-
- 
-        
 
 
 # Create controller instance
 controller = StateControl()
-#controller.set_target_object_name("bottle")
+# controller.set_target_object_name("bottle")
 controller.handle_aiming()
