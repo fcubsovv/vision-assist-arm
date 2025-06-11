@@ -5,6 +5,9 @@ import time
 from picamera2 import Picamera2
 from ultralytics import YOLO
 from distance_sensor import get_distance
+from unavaliable_object import UnavaliableObject
+
+#from target_object_class import TargetObject
 
 
 def convert_to_center_angles_coordinates(x, y, width, height):
@@ -38,18 +41,25 @@ class States(enum.IntEnum):  # states declaration
     ERROR = auto()
 
 
-tolerance = 30
-image_size = 320
+tolerance = 40
+angle_tolerance = 3#in degrees
+image_size = 256
+
+#test
+motor1_angle = 52
+
+
 
 
 class TargetObject():
-    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross=False, distance=None):
+    def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], on_cross=False, distance=None, unavaliable_objects = []):
         self.name = object_name
         self.class_id = name_to_id[object_name]
         self.angles_coordinates = angles_coordinates
         self.center_coordinates = [object_abscissa, object_ordinate]
         self.on_cross = on_cross
         self.distance_to_object = distance
+        self.unavaliable_objects_list = unavaliable_objects# list = [{angle:, ordinate:}]
     # methods
 
     def set_if_on_cross(self):  # set if in target area
@@ -113,7 +123,6 @@ class StateControl:
         pass
 
     def handle_aiming(self):
-        # model.set_classes([self.target_object.name])
         while True:
             # Capture a frame from the camera
             frame = picam2.capture_array()
@@ -142,6 +151,7 @@ class StateControl:
             if self.if_target_obj_detected(results[0].boxes):
                 self.target_object.identify_target_object_position(
                     results[0].boxes)
+                
                 # Only draw the target object, draw diagonals and the rectangle
                 if hasattr(self.target_object, 'angles_coordinates'):
                     x1, y1, x2, y2 = self.target_object.angles_coordinates
@@ -159,21 +169,25 @@ class StateControl:
                              (int(x1), int(y2)),
                              (int(x2), int(y1)),
                              (255, 0, 0), 2)  # Bottom-left to top-right
-                    # Add label if desired
+                    # Add label, coordinates, distance for the test
                     self.target_object.set_if_on_cross()
-                    self.target_object.measure_the_distance()
+                    if self.target_object.on_cross:
+                        print("on cross")
+                        self.target_object.measure_the_distance()
+                        time.sleep(0.5)
+                        if self.target_object.distance_to_object is None:
+                            unavaliable_obj = UnavaliableObject(motor1_angle, self.target_object.center_coordinates)
+                             #there are no such object within tolerance
+                            self.target_object.unavaliable_objects_list.append(unavaliable_obj)
+                            print(len(self.target_object.unavaliable_objects_list))
+                    
                     label = f"{self.target_object.name} {self.target_object.center_coordinates} {self.target_object.on_cross} {self.target_object.distance_to_object}"
                     cv2.putText(annotated_frame, label,
                                 (int(x1), int(y1)-10),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.9,
                                 (0, 255, 0), 2)
-                    if self.target_object.on_cross:
-                        # in the object is not on the cross the robot moves.
-                        self.handle_aiming_movement()
 
-            # self.target_object.set_if_on_axes()
-
-            # Show FPS (kept from your original code)
+            # Show FPS
             inference_time = results[0].speed['inference']
             fps = 1000 / inference_time
             text = f'FPS: {fps:.1f}'

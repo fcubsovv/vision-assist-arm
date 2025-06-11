@@ -67,6 +67,3 @@ def get_distance():
     measurements = get_measurements_list()
     return LSM_what_is_the_distance(measurements)
 
-
-rez = get_distance()
-print(rez)
