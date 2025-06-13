@@ -1,5 +1,5 @@
 # ultrasonic sensor code// returns distance in mm
-from LSM_analyse import LSM_what_is_the_distance
+from project.LSM_analyse import LSM_what_is_the_distance
 import RPi.GPIO as GPIO
 import time
 GPIO.setmode(GPIO.BCM)

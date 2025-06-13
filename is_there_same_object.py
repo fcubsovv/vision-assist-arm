@@ -1,6 +1,6 @@
 # function fot comprehension
 import math
-from unavaliable_object import UnavailableObject
+from project.unavaliable_object import UnavaliableObject
 
 # compare two objjects, if values of those objects are approximately the same x
 

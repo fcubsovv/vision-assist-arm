@@ -1,5 +1,5 @@
 #
-class UnavailableObject():
+class UnavaliableObject():
     def __init__(self, absolute_coordinates):  # cylindrical coordinates: Rxy, ANGLExy, HEIGHTz
         self.absolute_coordinates = absolute_coordinates
 
