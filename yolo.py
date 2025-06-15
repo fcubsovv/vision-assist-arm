@@ -89,7 +89,7 @@ class TargetObject():
     # redo
     # not accurate, write lsm to get more precise data
     def measure_the_distance(self):
-        time.sleep(0.5)
+        time.sleep(0.005)
         self.distance_to_object = get_distance()
 
     # end_coordinates = [Rxy, ANGLExy, HEIGHTz]
@@ -132,20 +132,13 @@ class StateControl:
             #frame = picam2.capture_array()
             _, frame = cap.read()
             #frame_hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+            contrast = 1
+            brightness = -1
+            contrast = cv2.convertScaleAbs(frame, alpha=contrast, beta=brightness)
+            results = model(contrast, imgsz=image_size)
             
-            kernel = np.ones((12,10), np.float32)/225
-            
-            
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            smoothed = cv2.filter2D(gray, -1, kernel)
-            
-            results = model(gray, imgsz=image_size)
-            
-            
-            blur = cv2.GaussianBlur(gray,(15,15), 0)
-            cv2.imshow('a',blur)
             # Create a clean copy for our custom annotations
-            annotated_frame = gray.copy()
+            annotated_frame = contrast.copy()
 
             height, width = annotated_frame.shape[:2]
             center_x, center_y = width//2, height//2
