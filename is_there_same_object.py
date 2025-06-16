@@ -2,7 +2,7 @@
 import math
 from project.unavaliable_object import UnavaliableObject
 
-# compare two objjects, if values of those objects are approximately the same x
+# compare two objects, if values of those objects are approximately the same x
 
 # absolute_coordinates = [Rxy, ANGLExy,HEIGHTz]
 
@@ -11,7 +11,7 @@ from project.unavaliable_object import UnavaliableObject
 
 
 def are_objects_approx_equal(obj1, obj2, tolerance, angle_tolerance):
-    if not isinstance(obj2, UnavailableObject) or not isinstance(obj1, UnavailableObject):
+    if not isinstance(obj2, UnavaliableObject) or not isinstance(obj1, UnavaliableObject):
         return False
     Rxy1, ANGLExy1, HEIGHTz1 = obj1.absolute_coordinates
     Rxy2, ANGLExy2, HEIGHTz2 = obj2.absolute_coordinates
