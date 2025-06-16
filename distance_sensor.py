@@ -2,6 +2,7 @@
 from project.LSM_analyse import LSM_what_is_the_distance
 import RPi.GPIO as GPIO
 import time
+from .constants import Constants
 GPIO.setmode(GPIO.BCM)
 
 GPIO_TRIG = 23
@@ -11,11 +12,11 @@ GPIO.setup(GPIO_TRIG, GPIO.OUT)
 GPIO.setup(GPIO_ECHO, GPIO.IN)
 
 # constants
-maximum_distance_millimetres = 2000  # default 150sm; change the range if needed
-sonic_speed_millimetres = 343200
-num_of_measurements = 30  # default is 10,  it's reasonable to do 25 and more
+maximum_distance_millimetres = Constants. maximum_distance_millimetres # default 150sm; change the range if needed
+sonic_speed_millimetres = Constants.sonic_speed_millimetres
+num_of_measurements = Constants.num_of_measurements  # default is 10,  it's reasonable to do 25 and more
 # distance is great or targ_object is smal => Nones; how maby None's could the measurements[] contain
-acceptable_num_of_None = 4
+acceptable_num_of_None = Constants.acceptable_num_of_None
 
 
 def get_distance_single():
@@ -63,7 +64,7 @@ def get_measurements_list():
     return measurements
 
 
-def get_distance():
+def get_distance():#empty list or smth okay
     measurements = get_measurements_list()
     return LSM_what_is_the_distance(measurements)
 

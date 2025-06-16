@@ -1,4 +1,4 @@
-from constants import Constants
+from project.constants import Constants
 import math
 model = Constants.model
 

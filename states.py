@@ -13,7 +13,3 @@ class States(enum.IntEnum):  # states declaration
     ERROR = auto()
 
 
-class ObjectStates(on_cross=False, gripped=False, detected=False):
-    ON_CROSS = on_cross
-    GRIPPED = gripped
-    DETECTED = detected

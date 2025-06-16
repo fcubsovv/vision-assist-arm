@@ -1,5 +1,5 @@
-from constants import Constants
-from get_frame_function import get_annotated_frame
+from project.constants import Constants
+from project.get_frame_function import get_annotated_frame
 
 frame_data = get_annotated_frame()[0]
 height, width = frame_data.shape[:2]
