@@ -14,5 +14,6 @@ def get_annotated_frame():
     contrast = cv2.convertScaleAbs(frame, alpha=contrast, beta=brightness)
     results = model(contrast, imgsz=image_size)
     annotated_frame = contrast.copy()
+    
 
     return annotated_frame, results[0], results[0].boxes

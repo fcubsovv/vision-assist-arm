@@ -7,6 +7,9 @@ import cv2
 from project.constants import Constants
 from project.utils import convert_to_center_angles_coordinates
 from project.image_class import Image
+from .distance_sensor import get_distance
+from project.motor_class import Motors
+
 
 # constants
 model = Constants.model
@@ -51,9 +54,10 @@ class StateControl():
         pass
 
     def handle_aiming(self):
+        annotated_frame, results_0, boxes = get_annotated_frame()
         
-        while True:
-            annotated_frame, results_0, boxes = get_annotated_frame()
+        while self.state == States.AIMING:
+            annotated_frame, results_0, boxes= get_annotated_frame()
             # if detected objects with id of target object< identify the angles_coordinates of target object
             # useless close in the centre
             cross_size = 20
@@ -67,6 +71,7 @@ class StateControl():
                      (center_x, center_y + cross_size),
                      (0, 0, 255), cross_thickness)
             # Show FPS
+            
             inference_time = results_0.speed['inference']
             fps = 1000 / inference_time
             text = f'FPS: {fps:.1f}'
@@ -103,11 +108,12 @@ class StateControl():
                          (255, 0, 0), 2)  # Bottom-left to top-right
                 # Add label, coordinates, distance for the test
                 
-                self.target_object.measure_distance_to_object()
-                
-                print(self.target_object.distance_to_object)
+            
                 if self.target_object.on_cross:
                     print("on cross")  # test
+                    self.target_object.measure_distance_to_object()
+                    self.target_object.distance_to_object
+                    print(self.target_object.distance_to_object)
 
                     # REDO WHAT TO DO WITH UNAVALIABLE_OBJECTS may occur an error if it's not enough fast !
                     if self.target_object.distance_to_object is None:
@@ -116,13 +122,13 @@ class StateControl():
 
                     else:  # transition to stage MOVING
                         self.transition_to(States.MOVING)
-                        cv2.destroyAllWindows()
-                        break;
+                        #cv2.destroyAllWindows()
 
                 else:
                     print("not on cross")
                     self.handle_aiming_with_target()
                     self.target_object.distance_to_object = None
+                   
 
                 # test
                 label = f"{self.target_object.name} {self.target_object.on_cross} {self.target_object.distance_to_object}"
@@ -132,16 +138,39 @@ class StateControl():
                             (0, 255, 0), 2)
                 
             cv2.imshow("Camera", annotated_frame)
-            if cv2.waitKey(1) == ord("q"):
+            if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
                 break
-    # Close all windows
-        cv2.destroyAllWindows()
+            
 
     def handle_MOVING(self):
-        if not self.target_object.on_cross:
-            self.transition_to(States.AIMING)
-
-        pass
+        while self.state == States.MOVING:
+            annotated_frame, results_0, boxes = get_annotated_frame()
+            # Show FPS for test
+            inference_time = results_0.speed['inference']
+            fps = 1000 / inference_time
+            text = f'FPS: {fps:.1f}'
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            text_size = cv2.getTextSize(text, font, 1, 2)[0]
+            text_x = annotated_frame.shape[1] - text_size[0] - 10
+            text_y = text_size[1] + 10
+            cv2.putText(annotated_frame, text, (text_x, text_y),
+                        font, 1, (255, 255, 255), 2, cv2.LINE_AA)
+            if not self.if_target_obj_detected(boxes):
+                time.sleep(0.01)
+                if not self.if_target_obj_detected(boxes):
+                    self.transition_to(States.AIMING)
+            else:
+                self.identify_target_object_position(
+                    boxes)
+                if not self.target_object.on_cross:
+                    time.sleep(0.01)
+                    if not self.target_object.on_cross:
+                        self.transition_to(States.AIMING)
+                    
+            cv2.imshow("Camera", annotated_frame)
+            if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
+                break
+            
 
     def handle_gripping(self):
         pass
@@ -153,6 +182,9 @@ class StateControl():
         pass
 
     def handle_aiming_wihtout_target(self):
+        #move with target_velocity while nothing detected
+        #no need in second check it has alseady checked this so  here is only movement wihtout anything and it moves while nothing cahcnge, so basically when we call thie fnction oit lasts until it finiswhwed so ii need a while loop to check wehether everything is there.
+        #so here is while loop while not self.taget_object.detected: Motors.[base].infinit_move_with_SPEED(speed), need to calculate the speed!!! experementally
         pass
         # methods
 

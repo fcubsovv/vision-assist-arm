@@ -1,6 +1,7 @@
 from project.constants import Constants
 import math
 model = Constants.model
+import cv2
 
 
 def set_target_object_absolute_coordinates(self, end_coordinates, last_angle):
@@ -13,5 +14,5 @@ def convert_to_center_angles_coordinates(x, y, width, height):
     center_y = (height / 2) - y
     return center_x, center_y
 
-
+    
 name_to_id = {v: k for k, v in model.names.items()}

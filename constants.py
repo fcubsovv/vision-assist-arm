@@ -3,7 +3,7 @@ from ultralytics import YOLO
 
 class Constants:
     model = YOLO("yolov8n_ncnn_model")
-    tolerance = 5
+    tolerance = 15
     angle_tolerance = 3  # in degrees
     image_size = 160
     t = 2.5  # Student's coefficient
@@ -13,3 +13,4 @@ class Constants:
     num_of_measurements = 30  # default is 10,  it's reasonable to do 25 and more
     # distance is great or targ_object is smal => Nones; how maby None's could the measurements[] contain
     acceptable_num_of_None = 4
+

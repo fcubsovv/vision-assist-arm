@@ -6,7 +6,6 @@ height, width = frame_data.shape[:2]
 
 
 class Image:
-    image_size = Constants.image_size
     height = height
     width = width
     center_x = width // 2

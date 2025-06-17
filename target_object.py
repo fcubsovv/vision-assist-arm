@@ -18,7 +18,6 @@ class TargetObject():
     # methods
        
     def measure_distance_to_object(self):
-        print("measuring")
         self.distance_to_object = get_distance()
         
 
