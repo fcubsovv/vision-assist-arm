@@ -11,7 +11,7 @@ class TargetObject():
     def __init__(self, object_name="bottle", object_ordinate=None, object_abscissa=None, angles_coordinates=[], absolute_coordinates=None, distance=None):  # need inner class States
         self.name = object_name
         self.class_id = name_to_id[object_name]
-        self.angles_coordinates = angles_coordinates
+        self.angles_coordinates = angles_coordinates#basically its edges coordinates
         self.center_coordinates = [object_abscissa, object_ordinate]
         self.absolute_coordinates = absolute_coordinates
         self.distance_to_object = distance

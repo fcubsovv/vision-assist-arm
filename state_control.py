@@ -1,5 +1,6 @@
 # state control class
 import time
+import math
 from project.states import States
 from project.target_object import TargetObject
 from project.get_frame_function import get_annotated_frame
@@ -19,6 +20,7 @@ image_size = Constants.image_size
 
 height = Image.height
 width = Image.width
+
 center_x = Image.center_x
 center_y = Image.center_y
 
@@ -57,6 +59,7 @@ class StateControl():
         annotated_frame, results_0, boxes = get_annotated_frame()
         
         while self.state == States.AIMING:
+           # print(height, width)
             annotated_frame, results_0, boxes= get_annotated_frame()
             # if detected objects with id of target object< identify the angles_coordinates of target object
             # useless close in the centre
@@ -128,6 +131,8 @@ class StateControl():
                     print("not on cross")
                     self.handle_aiming_with_target()
                     self.target_object.distance_to_object = None
+            else:
+                self.handle_aiming_wihtout_target(boxes)
                    
 
                 # test
@@ -155,6 +160,7 @@ class StateControl():
             text_y = text_size[1] + 10
             cv2.putText(annotated_frame, text, (text_x, text_y),
                         font, 1, (255, 255, 255), 2, cv2.LINE_AA)
+            #check wether the object is on_cross, if not=> state aiming
             if not self.if_target_obj_detected(boxes):
                 time.sleep(0.01)
                 if not self.if_target_obj_detected(boxes):
@@ -181,12 +187,11 @@ class StateControl():
     def handle_error(self):
         pass
 
-    def handle_aiming_wihtout_target(self):
-        #move with target_velocity while nothing detected
-        #no need in second check it has alseady checked this so  here is only movement wihtout anything and it moves while nothing cahcnge, so basically when we call thie fnction oit lasts until it finiswhwed so ii need a while loop to check wehether everything is there.
-        #so here is while loop while not self.taget_object.detected: Motors.[base].infinit_move_with_SPEED(speed), need to calculate the speed!!! experementally
-        pass
-        # methods
+    def handle_aiming_wihtout_target(self, boxes):
+        while not self.if_target_obj_detected(boxes):
+            #esp.infinity_moving('0', 'po chasovoi')
+            print("esp.infinity_moving('0', 'po chasovoi')")
+
 
     def set_target_object_name(self, name):
         self.target_object.name = name
@@ -227,4 +232,15 @@ class StateControl():
         self.target_object.angles_coordinates = target["angles_coordinates"]
 
     def handle_aiming_with_target(self):
-        pass
+        #calculate an angles to turn 
+        delta_x = self.target_object.center_coordinates[0]
+        tan_of_angle_to_turn_width = delta_x * 2 * math.tan(Image.width_fov_rad) / width
+        angle_to_turn_width = math.degrees(math.atan(tan_of_angle_to_turn_width))
+        
+        delta_y = self.target_object.center_coordinates[1]
+        tan_of_angle_to_turn_height = delta_y * 2 * math.tan(Image.height_fov_rad) / height
+        angle_to_turn_height = math.degrees(math.atan(tan_of_angle_to_turn_height))
+        
+        print(angle_to_turn_width,angle_to_turn_height)
+        #esp.turn_to_angle('0', angle_to_turn_width)
+        #esp.turn_to_angle('3', angle_to_turn_height)
