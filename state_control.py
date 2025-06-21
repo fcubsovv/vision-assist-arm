@@ -9,6 +9,11 @@ from project.constants import Constants
 from project.utils import convert_to_center_angles_coordinates, check_if_object_is_withing_the_redion_of_space, is_there_same_object, to_turn_horisontally, to_turn_vertically, filter_unavaliable_object_list
 from project.image_class import Image
 from project.ESP import ESP
+import RPi.GPIO as GPIO  
+GPIO_INPUT = 8
+GPIO.setwarnings(False) 
+GPIO.setmode(GPIO.BCM) 
+GPIO.setup(GPIO_INPUT, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
 esp = ESP()
 
@@ -46,8 +51,12 @@ class StateControl():
             self.handle_error()
 
     def handle_idle(self):
-        # Wait for button press, sleeps
-        pass
+        while self.state == States.IDLE:
+        time.sleep(0.5)
+        if GPIO.input(GPIO_INPUT) == GPIO.HIGH:
+            GPIO.cleanup()
+            self.transition_to(States.AIMING)
+        
 
     def handle_listening(self):
         pass
