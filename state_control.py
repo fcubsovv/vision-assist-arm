@@ -2,15 +2,15 @@
 import time
 import math
 from project.states import States
-from project.target_object import TargetObject
+from project.target_object import TargetObject, UnavaliableObject
 from project.get_frame_function import get_annotated_frame
 import cv2
 from project.constants import Constants
-from project.utils import convert_to_center_angles_coordinates
+from project.utils import convert_to_center_angles_coordinates, check_if_object_is_withing_the_redion_of_space, is_there_same_object, to_turn_horisontally, to_turn_vertically, filter_unavaliable_object_list
 from project.image_class import Image
-from .distance_sensor import get_distance
-from project.motor_class import Motors
+from project.ESP import ESP
 
+esp = ESP()
 
 # constants
 model = Constants.model
@@ -18,21 +18,18 @@ tolerance = Constants.tolerance
 angle_tolerance = Constants.angle_tolerance  # in degrees
 image_size = Constants.image_size
 
+# image
 height = Image.height
 width = Image.width
-
 center_x = Image.center_x
 center_y = Image.center_y
-
-# test:
-end_coords = [234, 2, 753]
-last_angle = 2
 
 
 class StateControl():
     def __init__(self, state=States.AIMING):
         self.state = state
         self.target_object = TargetObject()
+        self.unavaliable_objects_list = []
 
     def execute_state(self):
         if self.state == States.IDLE:
@@ -49,7 +46,7 @@ class StateControl():
             self.handle_error()
 
     def handle_idle(self):
-        # Wait for button press
+        # Wait for button press, sleeps
         pass
 
     def handle_listening(self):
@@ -57,10 +54,10 @@ class StateControl():
 
     def handle_aiming(self):
         annotated_frame, results_0, boxes = get_annotated_frame()
-        
+
         while self.state == States.AIMING:
            # print(height, width)
-            annotated_frame, results_0, boxes= get_annotated_frame()
+            annotated_frame, results_0, boxes = get_annotated_frame()
             # if detected objects with id of target object< identify the angles_coordinates of target object
             # useless close in the centre
             cross_size = 20
@@ -74,7 +71,6 @@ class StateControl():
                      (center_x, center_y + cross_size),
                      (0, 0, 255), cross_thickness)
             # Show FPS
-            
             inference_time = results_0.speed['inference']
             fps = 1000 / inference_time
             text = f'FPS: {fps:.1f}'
@@ -84,7 +80,7 @@ class StateControl():
             text_y = text_size[1] + 10
             cv2.putText(annotated_frame, text, (text_x, text_y),
                         font, 1, (255, 255, 255), 2, cv2.LINE_AA)
-            #cv2.setUseOptimized(True)
+            # cv2.setUseOptimized(True)
             # logic starts
             if self.if_target_obj_detected(boxes):
                 print("detected")
@@ -109,9 +105,7 @@ class StateControl():
                          (int(x1), int(y2)),
                          (int(x2), int(y1)),
                          (255, 0, 0), 2)  # Bottom-left to top-right
-                # Add label, coordinates, distance for the test
-                
-            
+
                 if self.target_object.on_cross:
                     print("on cross")  # test
                     self.target_object.measure_distance_to_object()
@@ -120,12 +114,20 @@ class StateControl():
 
                     # REDO WHAT TO DO WITH UNAVALIABLE_OBJECTS may occur an error if it's not enough fast !
                     if self.target_object.distance_to_object is None:
-                        #
-                        print("Unavaliable object, what to do with this???")
+                        # when nothing detected tha
+                        unavaliable_object = UnavaliableObject(
+                            self.target_object.class_id, esp.get_angle('0'))
+                        # if there arent such objects in unavaliable list, add anobject here
+                        if not is_there_same_object(unavaliable_object, self.unavaliable_objects_list):
+                            self.unavaliable_objects_list.append(
+                                unavaliable_object)
+                            self.unavaliable_objects_list = filter_unavaliable_object_list(
+                                esp.det_angle('0'), self.unavaliable_objects_list)  # deletes form list everything expired
+                        print("Unavaliable object, added to unavaliable object list")
 
                     else:  # transition to stage MOVING
                         self.transition_to(States.MOVING)
-                        #cv2.destroyAllWindows()
+                        # cv2.destroyAllWindows()
 
                 else:
                     print("not on cross")
@@ -133,19 +135,10 @@ class StateControl():
                     self.target_object.distance_to_object = None
             else:
                 self.handle_aiming_wihtout_target(boxes)
-                   
 
-                # test
-                label = f"{self.target_object.name} {self.target_object.on_cross} {self.target_object.distance_to_object}"
-                cv2.putText(annotated_frame, label,
-                            (int(x1), int(y1)-10),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.9,
-                            (0, 255, 0), 2)
-                
             cv2.imshow("Camera", annotated_frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
                 break
-            
 
     def handle_MOVING(self):
         while self.state == States.MOVING:
@@ -160,7 +153,8 @@ class StateControl():
             text_y = text_size[1] + 10
             cv2.putText(annotated_frame, text, (text_x, text_y),
                         font, 1, (255, 255, 255), 2, cv2.LINE_AA)
-            #check wether the object is on_cross, if not=> state aiming
+
+            # check wether the object is on_cross, if not=> state aiming
             if not self.if_target_obj_detected(boxes):
                 time.sleep(0.01)
                 if not self.if_target_obj_detected(boxes):
@@ -172,11 +166,14 @@ class StateControl():
                     time.sleep(0.01)
                     if not self.target_object.on_cross:
                         self.transition_to(States.AIMING)
-                    
+
+            self.target_object.calculate_absolute_coordinates()
+            if not check_if_object_is_withing_the_redion_of_space():
+                print("the object is now accaessable")
+
             cv2.imshow("Camera", annotated_frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
                 break
-            
 
     def handle_gripping(self):
         pass
@@ -189,9 +186,8 @@ class StateControl():
 
     def handle_aiming_wihtout_target(self, boxes):
         while not self.if_target_obj_detected(boxes):
-            #esp.infinity_moving('0', 'po chasovoi')
-            print("esp.infinity_moving('0', 'po chasovoi')")
-
+            esp.infinity_moving('0', True)
+            print("esp.infinity_moving(0, True)")
 
     def set_target_object_name(self, name):
         self.target_object.name = name
@@ -200,7 +196,7 @@ class StateControl():
         print(f"Transitioning from {self.state.name} to {next_state.name}")
         self.state = next_state
 
-    # return if an object is even seen
+    # return if an object is even seen redundant
     def if_target_obj_detected(self, detections):
         class_ids = detections.cls.cpu().numpy().astype(int)
         detected_classes = [model.names[class_id] for class_id in class_ids]
@@ -213,34 +209,37 @@ class StateControl():
         boxes_array = detections.xyxy.cpu().numpy()
         confidences = detections.conf.cpu().numpy()
         class_ids = detections.cls.cpu().numpy().astype(int)
+        # and a list of unavaliable objects class of UnavalibleObject
 
         detected_targets = []
         for box, conf, cls_id in zip(boxes_array, confidences, class_ids):
-            if cls_id == self.target_object.class_id:
+            if (cls_id == self.target_object.class_id):
                 x1, y1, x2, y2 = box
                 x_center = (x1 + x2)/2
                 y_center = (y1 + y2)/2
                 center_x, center_y = convert_to_center_angles_coordinates(
                     x_center, y_center, width, height)
-                detected_targets.append({
-                    'angles_coordinates': box,  # [x1,y1,x2,y2]
-                    'confidence': conf,
-                    'center_coordinates': [center_x, center_y]
-                })
+                un_obj_tested = UnavaliableObject(
+                    cls_id, esp.get_angle('0') + to_turn_horisontally(center_x))
+                if not (is_there_same_object(un_obj_tested, self.unavaliable_objects_list)):
+                    detected_targets.append({
+                        'angles_coordinates': box,  # [x1,y1,x2,y2]
+                        'confidence': conf,
+                        'center_coordinates': [center_x, center_y]
+                    })
         target = max(detected_targets, key=lambda x: x["confidence"])
         self.target_object.center_coordinates = target['center_coordinates']
         self.target_object.angles_coordinates = target["angles_coordinates"]
 
     def handle_aiming_with_target(self):
-        #calculate an angles to turn 
+        # calculate an angles to turn
         delta_x = self.target_object.center_coordinates[0]
-        tan_of_angle_to_turn_width = delta_x * 2 * math.tan(Image.width_fov_rad) / width
-        angle_to_turn_width = math.degrees(math.atan(tan_of_angle_to_turn_width))
-        
+        angle_to_turn_width = to_turn_horisontally(delta_x)
+
         delta_y = self.target_object.center_coordinates[1]
-        tan_of_angle_to_turn_height = delta_y * 2 * math.tan(Image.height_fov_rad) / height
-        angle_to_turn_height = math.degrees(math.atan(tan_of_angle_to_turn_height))
-        
-        print(angle_to_turn_width,angle_to_turn_height)
-        #esp.turn_to_angle('0', angle_to_turn_width)
-        #esp.turn_to_angle('3', angle_to_turn_height)
+        angle_to_turn_height = to_turn_vertically(delta_y)
+
+        print(angle_to_turn_width, angle_to_turn_height)
+
+        esp.turn_to_angle('0', angle_to_turn_width)
+        esp.turn_to_angle('3', angle_to_turn_height)
