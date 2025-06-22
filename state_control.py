@@ -9,6 +9,7 @@ from project.constants import Constants
 from project.utils import convert_to_center_angles_coordinates, check_if_object_is_withing_the_redion_of_space, is_there_same_object, to_turn_horisontally, to_turn_vertically, filter_unavaliable_object_list
 from project.image_class import Image
 from project.ESP import ESP
+from project.stop_event import stop
 import RPi.GPIO as GPIO  
 GPIO_INPUT = 8
 GPIO.setwarnings(False) 
@@ -51,11 +52,11 @@ class StateControl():
             self.handle_error()
 
     def handle_idle(self):
-        while self.state == States.IDLE:
-        time.sleep(0.5)
-        if GPIO.input(GPIO_INPUT) == GPIO.HIGH:
-            GPIO.cleanup()
-            self.transition_to(States.AIMING)
+        while self.state == States.IDLE and not stop.is_set():
+            time.sleep(1)
+            if GPIO.input(GPIO_INPUT) == GPIO.HIGH:
+                GPIO.cleanup()
+                self.transition_to(States.AIMING)
         
 
     def handle_listening(self):
@@ -64,7 +65,7 @@ class StateControl():
     def handle_aiming(self):
         annotated_frame, results_0, boxes = get_annotated_frame()
 
-        while self.state == States.AIMING:
+        while self.state == States.AIMING and not stop.is_set():
            # print(height, width)
             annotated_frame, results_0, boxes = get_annotated_frame()
             # if detected objects with id of target object< identify the angles_coordinates of target object
@@ -91,6 +92,7 @@ class StateControl():
                         font, 1, (255, 255, 255), 2, cv2.LINE_AA)
             # cv2.setUseOptimized(True)
             # logic starts
+            
             if self.if_target_obj_detected(boxes):
                 print("detected")
                 self.identify_target_object_position(
@@ -131,7 +133,7 @@ class StateControl():
                             self.unavaliable_objects_list.append(
                                 unavaliable_object)
                             self.unavaliable_objects_list = filter_unavaliable_object_list(
-                                esp.det_angle('0'), self.unavaliable_objects_list)  # deletes form list everything expired
+                                esp.get_angle('0'), self.unavaliable_objects_list)  # deletes form list everything expired
                         print("Unavaliable object, added to unavaliable object list")
 
                     else:  # transition to stage MOVING
@@ -143,14 +145,14 @@ class StateControl():
                     self.handle_aiming_with_target()
                     self.target_object.distance_to_object = None
             else:
-                self.handle_aiming_wihtout_target(boxes)
+                print("self.handle_aiming_wihtout_target(boxes)")
 
             cv2.imshow("Camera", annotated_frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
                 break
 
     def handle_MOVING(self):
-        while self.state == States.MOVING:
+        while self.state == States.MOVING and not stop.is_set():
             annotated_frame, results_0, boxes = get_annotated_frame()
             # Show FPS for test
             inference_time = results_0.speed['inference']
@@ -196,7 +198,6 @@ class StateControl():
     def handle_aiming_wihtout_target(self, boxes):
         while not self.if_target_obj_detected(boxes):
             esp.infinity_moving('0', True)
-            print("esp.infinity_moving(0, True)")
 
     def set_target_object_name(self, name):
         self.target_object.name = name
