@@ -11,7 +11,7 @@ from project.image_class import Image
 from project.ESP import ESP
 from project.stop_event import stop
 import RPi.GPIO as GPIO  
-GPIO_INPUT = 8
+GPIO_INPUT = 17
 GPIO.setwarnings(False) 
 GPIO.setmode(GPIO.BCM) 
 GPIO.setup(GPIO_INPUT, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
@@ -32,7 +32,7 @@ center_y = Image.center_y
 
 
 class StateControl():
-    def __init__(self, state=States.AIMING):
+    def __init__(self, state=States.IDLE):
         self.state = state
         self.target_object = TargetObject()
         self.unavaliable_objects_list = []
@@ -54,8 +54,8 @@ class StateControl():
     def handle_idle(self):
         while self.state == States.IDLE and not stop.is_set():
             time.sleep(1)
+            print("IDLE")
             if GPIO.input(GPIO_INPUT) == GPIO.HIGH:
-                GPIO.cleanup()
                 self.transition_to(States.AIMING)
         
 
@@ -177,7 +177,7 @@ class StateControl():
                     time.sleep(0.01)
                     if not self.target_object.on_cross:
                         self.transition_to(States.AIMING)
-
+            self.target_object.measure_distance_to_object()
             self.target_object.calculate_absolute_coordinates()
             if not check_if_object_is_withing_the_redion_of_space():
                 print("the object is now accaessable")
