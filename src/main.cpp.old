@@ -1,0 +1,45 @@
+
+
+#include <Arduino.h>
+
+#define SCL 2
+#define SDA 4
+
+int k(0);
+bool dir;
+bool SC, SA;
+bool m(false);
+
+void setup() {
+    // put your setup code here, to run once:
+    pinMode(SCL,INPUT_PULLUP);
+    pinMode(SDA, INPUT_PULLUP);
+
+
+    Serial.begin(921600);
+}
+
+void loop() {
+    // put your main code here, to run repeatedly:
+    SC = digitalRead(SCL);
+    SA = digitalRead(SDA);
+
+    Serial.println(" ");
+    Serial.print(SC);
+    Serial.print(SA);
+
+    /*if (SC && !SA){
+        dir=true;
+    }
+    else if (!SC && SA){
+        dir=false;
+    };
+
+    if (SC && SA && !m){
+        if(dir) {k++;}
+        else k--;
+        Serial.println(k);
+    };
+
+    if (!SA && !SC) m=false;*/
+}
