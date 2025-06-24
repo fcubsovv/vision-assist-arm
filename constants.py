@@ -13,8 +13,5 @@ class Constants:
     num_of_measurements = 30  # default is 10,  it's reasonable to do 25 and more
     # distance is great or targ_object is smal => Nones; how maby None's could the measurements[] contain
     acceptable_num_of_None = 4
+    
 
-    class Proportions:
-        length_d1 = 76
-        length_d2 = 34
-        length_d3 = 43
