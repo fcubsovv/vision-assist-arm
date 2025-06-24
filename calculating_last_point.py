@@ -1,12 +1,11 @@
 import numpy as np
-
 from project.constants import Constants
 
 # get angles from real motors
-# theta_0 = esp.get_angle(0)
-# theta_1 = esp.get_angle(1)
-# theta_2 = esp.get_angle(2)
-# theta_3 = esp.get_angle(3)
+# theta_0 = esp.get_angle('0')
+# theta_1 = esp.get_angle('1')
+# theta_2 = esp.get_angle('2')
+# theta_3 = esp.get_angle('3')
 # test
 theta_0 = 0.6
 theta_1 = 1  # in degrees
@@ -15,7 +14,7 @@ theta_3 = 0.8
 
 length_1, length_2, length_3 = Constants.Proportions.length_d1, Constants.Proportions.length_d2, Constants.Proportions.length_d3
 
-
+base_height = Constants.Proportions.base_height
 # vector = [Rxy, HEIGHTz]
 def calculating_last_point():
     D1 = np.array([length_1*np.cos(np.radians(theta_1)),
@@ -32,5 +31,6 @@ def calculating_last_point():
     coordinates = X.tolist()
 
     coordinates.insert(1, theta_0)
+    coordinates[2] += base_height
 
     return coordinates  # list = [Rxy, ANGLEdeg, HEIGHTz]

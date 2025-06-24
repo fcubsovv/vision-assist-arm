@@ -13,5 +13,14 @@ class Constants:
     num_of_measurements = 30  # default is 10,  it's reasonable to do 25 and more
     # distance is great or targ_object is smal => Nones; how maby None's could the measurements[] contain
     acceptable_num_of_None = 4
-    
 
+    class Proportions:
+        length_d1 = 76
+        length_d2 = 34
+        length_d3 = 43
+        base_height = 2
+        
+    class PINS:
+        GPIO_INPUT_EXCEPTION_BUTTON = 25
+        GPIO_INPUT_IDLE_BUTTON = 17
+        
