@@ -5,8 +5,8 @@ import time
 from .constants import Constants
 GPIO.setmode(GPIO.BCM)
 
-GPIO_TRIG = 23
-GPIO_ECHO = 24
+GPIO_TRIG = Constants.PINS.GPIO_TRIG_ULTRASONIC
+GPIO_ECHO = Constants.PINS.GPIO_ECHO_ULTRASONIC
 
 GPIO.setup(GPIO_TRIG, GPIO.OUT)
 GPIO.setup(GPIO_ECHO, GPIO.IN)
@@ -14,7 +14,7 @@ GPIO.setup(GPIO_ECHO, GPIO.IN)
 # constants
 maximum_distance_millimetres = Constants. maximum_distance_millimetres # default 150sm; change the range if needed
 sonic_speed_millimetres = Constants.sonic_speed_millimetres
-num_of_measurements = Constants.num_of_measurements  # default is 10,  it's reasonable to do 25 and more
+num_of_measurements = Constants.num_of_measurements  # default is 30,  it's reasonable to do 25 and more
 # distance is great or targ_object is smal => Nones; how maby None's could the measurements[] contain
 acceptable_num_of_None = Constants.acceptable_num_of_None
 

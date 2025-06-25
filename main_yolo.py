@@ -4,6 +4,7 @@ import RPi.GPIO as GPIO
 from project.robot import Robot
 from project.stop_event import stop
 from project.constants import Constants
+from project.position_control import esp
 import threading
 
 # if the exeption button is pressed everything stops
@@ -20,6 +21,7 @@ def exception_button():
                 stop.set()
                 GPIO.cleanup()
                 cv2.destroyAllWindows()
+                esp.stop('012')
                 raise KeyboardInterrupt
             time.sleep(1)
     except:

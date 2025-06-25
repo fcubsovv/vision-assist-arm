@@ -3,7 +3,7 @@ import math
 from project.constants import Constants
 from project.utils import name_to_id
 from .distance_sensor import get_distance
-from .calculating_last_point import calculating_last_point
+from .position_control import calculating_last_point, esp
 # from .ESP import ESP
 
 model = Constants.model
@@ -45,4 +45,7 @@ class TargetObject():
     def on_cross(self):
         if self.center_coordinates is None or None in self.center_coordinates:
             return False
-        return (abs(self.center_coordinates[0]) <= tolerance) and (abs(self.center_coordinates[1]) <= tolerance)
+        if (abs(self.center_coordinates[0]) <= tolerance):
+            esp.stop('0')
+        return (abs(self.center_coordinates[0]) <= tolerance)# and (abs(self.center_coordinates[1]) <= tolerance)
+

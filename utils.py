@@ -32,7 +32,7 @@ name_to_id = {v: k for k, v in model.names.items()}
 
 def is_there_same_object(unavaliable_obj, unavaliable_objects_list):
     for unavaliable_ANGLEdeg2 in unavaliable_objects_list:
-        if (math.isclose(unavaliable_obj.angle_deg, unavaliable_ANGLEdeg2.angle_deg, abs_tol=Constants.angle_tolerance)) and (unavaliable_obj.name == unavaliable_ANGLEdeg2.name):
+        if (math.isclose(unavaliable_obj.angle_deg, unavaliable_ANGLEdeg2.angle_deg, abs_tol=Constants.angle_tolerance)) and (unavaliable_obj.class_id == unavaliable_ANGLEdeg2.class_id):
             print("proger eblan. there is same obj in unavaliable_obj list")
             return True
     return False
@@ -55,10 +55,10 @@ def check_if_object_is_withing_the_region_of_space(target_object_coordinstes):
 def to_turn_horisontally(target_object_delta_x):
     tan_of_angle_to_turn_width = target_object_delta_x * 2 * \
         math.tan(Image.width_fov_rad) / width
-    angle_to_turn_horisontally = -math.degrees(
+    angle_to_turn_horisontally = math.degrees(
         math.atan(tan_of_angle_to_turn_width))
 
-    return angle_to_turn_horisontally
+    return round(angle_to_turn_horisontally)
 
 
 def to_turn_vertically(target_object_delta_y):
@@ -66,7 +66,7 @@ def to_turn_vertically(target_object_delta_y):
         math.tan(Image.height_fov_rad) / height
     angle_to_turn_vertically = math.degrees(
         math.atan(tan_of_angle_to_turn_height))
-    return angle_to_turn_vertically
+    return round(angle_to_turn_vertically)
 
 
 def filter_unavaliable_object_list(ANGLEdeg, unavaliable_objects_list):
@@ -88,6 +88,6 @@ def calculate_an_angles_to_turn(target_object_coordinates, constnt):
         target_elbow_angle = constnt - target_soulder_angle
         angle_to_turn_shoulder = target_soulder_angle - shoulder_angle
         angle_to_turn_elbow = target_elbow_angle - elbow_angle_deg
-        return angle_to_turn_shoulder, angle_to_turn_elbow
+        return round(angle_to_turn_shoulder), round(angle_to_turn_elbow)
     except:
         return None, None

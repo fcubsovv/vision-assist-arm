@@ -17,13 +17,20 @@ class Constants:
     class Proportions:
         length_d1 = 76
         length_d2 = 34
-        length_d3 = 43
+        #length_d3 = 43
         base_height = 2
 
     class PINS:
         GPIO_INPUT_EXCEPTION_BUTTON = 25
         GPIO_INPUT_IDLE_BUTTON = 17
+        GPIO_TRIG_ULTRASONIC = 23
+        GPIO_ECHO_ULTRASONIC = 24
 
     class Position:
         shoulder_aiming_angle = 135
         elbow_aiming_angle = 25
+        
+    class APS:
+        move_to_pos = 15
+        aiming = 5
+        seeking = 5
