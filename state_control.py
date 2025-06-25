@@ -1,23 +1,26 @@
 # state control class
 import time
+import RPi.GPIO as GPIO
 import math
 from project.states import States
+from project.stop_event import stop
 from project.target_object import TargetObject, UnavaliableObject
 from project.get_frame_function import get_annotated_frame
 import cv2
 from project.constants import Constants
-from project.utils import convert_to_center_angles_coordinates, check_if_object_is_withing_the_region_of_space, is_there_same_object, to_turn_horisontally, to_turn_vertically, filter_unavaliable_object_list
+from project.utils import convert_to_center_angles_coordinates, check_if_object_is_withing_the_region_of_space, is_there_same_object, to_turn_horisontally, to_turn_vertically, filter_unavaliable_object_list, calculate_an_angles_to_turn
 from project.image_class import Image
-from project.ESP import ESP
-from project.stop_event import stop
-import RPi.GPIO as GPIO
+from .position_control import esp
+
+from .calculating_last_point import calculating_last_point
 
 
-GPIO.setwarnings(False) 
-GPIO.setmode(GPIO.BCM) 
-GPIO.setup(Constants.PINS.GPIO_INPUT_IDLE_BUTTON, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+GPIO.setwarnings(False)
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(Constants.PINS.GPIO_INPUT_IDLE_BUTTON,
+           GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
-esp = ESP('/dev/ttyS0', 115200)
+
 # constants
 model = Constants.model
 tolerance = Constants.tolerance
@@ -32,7 +35,8 @@ center_y = Image.center_y
 
 
 class StateControl():
-    def __init__(self, state=States.IDLE):
+    def __init__(self, robot, state=States.IDLE):
+        self.robot = robot
         self.state = state
         self.target_object = TargetObject()
         self.unavaliable_objects_list = []
@@ -57,13 +61,13 @@ class StateControl():
             print("IDLE")
             if GPIO.input(Constants.PINS.GPIO_INPUT_IDLE_BUTTON) == GPIO.HIGH:
                 self.transition_to(States.AIMING)
-        
 
     def handle_listening(self):
         pass
 
     def handle_aiming(self):
         annotated_frame, results_0, boxes = get_annotated_frame()
+        self.robot.position_control.move_to_aiming_position()
 
         while self.state == States.AIMING and not stop.is_set():
            # print(height, width)
@@ -92,7 +96,7 @@ class StateControl():
                         font, 1, (255, 255, 255), 2, cv2.LINE_AA)
             # cv2.setUseOptimized(True)
             # logic starts
-            
+
             if self.if_target_obj_detected(boxes):
                 print("detected")
                 self.identify_target_object_position(
@@ -120,7 +124,7 @@ class StateControl():
                 if self.target_object.on_cross:
                     print("on cross")  # test
                     self.transition_to(States.MOVING)
-                        # cv2.destroyAllWindows()
+                    # cv2.destroyAllWindows()
 
                 else:
                     print("not on cross")
@@ -159,26 +163,42 @@ class StateControl():
                     time.sleep(0.01)
                     if not self.target_object.on_cross:
                         self.transition_to(States.AIMING)
-                        
+
             self.target_object.measure_distance_to_object()
             print('measuring')
             print(self.target_object.distance_to_object)
             time.sleep(0.01)
-                    # REDO WHAT TO DO WITH UNAVALIABLE_OBJECTS may occur an error if it's not enough fast !
+            # REDO WHAT TO DO WITH UNAVALIABLE_OBJECTS may occur an error if it's not enough fast !
             if self.target_object.distance_to_object is None:
                 # when nothing detected tha
                 self.add_to_unavaliable_list()
                 self.transition_to(States.AIMING)
                 print("Unavaliable object, added to unavaliable object list")
-            
+
             self.target_object.calculate_absolute_coordinates()
             print('coords calculated')
-            
-            if not check_if_object_is_withing_the_region_of_space(self.target_object.absolute_coordinates):#check is such polugon even exists 
-                add_to_unavaliable_list()
+
+            # check is such polugon even exists
+            if not check_if_object_is_withing_the_region_of_space(self.target_object.absolute_coordinates):
+                self.add_to_unavaliable_list()
                 self.transition_to(States.AIMING)
                 print("Unavaliable object, added to unavaliable object list")
 
+            shoulder_angle_to_turn, elbow_angle_to_turn = calculate_an_angles_to_turn()
+            if shoulder_angle_to_turn is None and elbow_angle_to_turn is None:
+                self.handle_error('angles are none! line 184 state_control')
+            else:
+                esp.rotate_motor('1', shoulder_angle_to_turn, 5)
+                esp.rotate_motor('2', elbow_angle_to_turn,
+                                 5)  # dvigaetsia da tseli
+            self.target_object.calculate_absolute_coordinates()
+            constnt = esp.get_motor_angle(1) + esp.get_motor_angle(2)
+            last_point = calculating_last_point(
+                self.target_object.absolute_coordinates, constnt)
+            Clause = abs(last_point[0] - self.target_object.absolute_coordinates[0]) <= Constants.tolerance and abs(self.target_obejct.absolute_coordinates[2] -
+                                                                                                                    last_point[2]) <= Constants.tolerance and abs(self.target_object.absolute_cordinates[1] - last_point[1]) <= Constants.angle_tolerance
+            if Clause:
+                self.transition_to(States.DELIVERING)  # next state
             cv2.imshow("Camera", annotated_frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):  # Press 'q' to quit
                 break
@@ -187,18 +207,20 @@ class StateControl():
         pass
 
     def handle_delivering(self):
-        pass
+        self.robot.position_control.move_to_zero_position()
 
-    def handle_error(self):
-        pass
+    # if an eror occured => print what error is this
+    def handle_error(self, error_label: str = 'unlabeled error'):
+        print(f'error occured: {error_label}')
 
-    def handle_aiming_wihtout_target(self, boxes):#direction clockwise => true, other false
-        if (esp.get_motor_angle(0) - self.angle_of_last_detected_object) >= 0:
-            direction = True
-        else:
-            direction= False
+    def handle_aiming_wihtout_target(self, boxes):
+        if self.angle_of_last_detected_object:
+            if (esp.get_motor_angle(0) - self.angle_of_last_detected_object) >= 0:
+                direction = True
+            else:
+                direction = False
         while not self.if_target_obj_detected(boxes):
-            esp.infinity_moving('0', 15, direction)
+            esp.infinity_moving('0', 5, direction)
 
     def set_target_object_name(self, name):
         self.target_object.name = name
@@ -252,17 +274,15 @@ class StateControl():
 
         print(angle_to_turn_width, angle_to_turn_height)
 
-        esp.turn_to_angle('0', 15, angle_to_turn_width)
-        print("esp.turn_to_angle('3', angle_to_turn_height)")
-        
+        esp.rotate_motor('0', angle_to_turn_width, 5)
+        esp.rotate_motor('3', angle_to_turn_height, 5)
+
     def add_to_unavaliable_list(self):
         unavaliable_object = UnavaliableObject(
-                    self.target_object.class_id, esp.get_motor_angle(0))
-                # if there arent such objects in unavaliable list, add anobject here
+            self.target_object.class_id, esp.get_motor_angle(0))
+        # if there arent such objects in unavaliable list, add anobject here
         if not is_there_same_object(unavaliable_object, self.unavaliable_objects_list):
             self.unavaliable_objects_list.append(
                 unavaliable_object)
-            self.unavaliable_objects_list = filter_unavaliable_object_list(# deletes form list everything expired
+            self.unavaliable_objects_list = filter_unavaliable_object_list(  # deletes form list everything expired
                 esp.get_motor_angle(0), self.unavaliable_objects_list)
-
-        

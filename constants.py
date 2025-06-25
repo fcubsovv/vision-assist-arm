@@ -19,8 +19,11 @@ class Constants:
         length_d2 = 34
         length_d3 = 43
         base_height = 2
-        
+
     class PINS:
         GPIO_INPUT_EXCEPTION_BUTTON = 25
         GPIO_INPUT_IDLE_BUTTON = 17
-        
+
+    class Position:
+        shoulder_aiming_angle = 135
+        elbow_aiming_angle = 25

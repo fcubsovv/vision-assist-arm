@@ -1,6 +1,8 @@
 from project.constants import Constants
 from project.image_class import Image
 import math
+from .constants import Constants
+from .position_control import esp
 model = Constants.model
 
 height = Image.height
@@ -8,11 +10,12 @@ width = Image.width
 center_x = Image.center_x
 center_y = Image.center_y
 
-vec = math.sqrt(target_object_coordinstes[0]**2 + target_object_coordinstes[2]**2)
+
 a = Constants.Proportions.length_d1
 b = Constants.Proportions.length_d2
 base = Constants.Proportions.base_height
-    
+
+
 def set_target_object_absolute_coordinates(self, end_coordinates, last_angle):
     self.absolute_coordinates = [(end_coordinates[0] + self.distance_to_object*math.cos(
         last_angle)), end_coordinates[1], end_coordinates[2] + self.distance_to_object*math.sin(last_angle)]
@@ -35,13 +38,15 @@ def is_there_same_object(unavaliable_obj, unavaliable_objects_list):
     return False
 
 
-def check_if_object_is_withing_the_region_of_space(target_object_coordinstes):#lest = [Rxy, ANGLEdeg, HEIGHTz]
+# lest = [Rxy, ANGLEdeg, HEIGHTz]
+def check_if_object_is_withing_the_region_of_space(target_object_coordinstes):
     print("check if an object is reachable, what is the space")
-    vec = math.sqrt(target_object_coordinstes[0]**2 + target_object_coordinstes[2]**2)
+    vec = math.sqrt(
+        target_object_coordinstes[0]**2 + target_object_coordinstes[2]**2)
     a = Constants.Proportions.length_d1
     b = Constants.Proportions.length_d2
     base = Constants.Proportions.base_height
-    if (a<b+vec+base and base<a+b+vec and b<a+vec+base and vec<a+b+base):
+    if (a < b+vec+base and base < a+b+vec and b < a+vec+base and vec < a+b+base):
         return True
     else:
         return False
@@ -70,6 +75,19 @@ def filter_unavaliable_object_list(ANGLEdeg, unavaliable_objects_list):
 
     return cleaned
 
-def calculate_an_angles_to_turn(target_object_coordinates):
-    
-    
+
+# constnt is a summ of two angles y_1+y_2 = const
+def calculate_an_angles_to_turn(target_object_coordinates, constnt):
+    try:
+        shoulder_angle = esp.get_motor_angle(1)
+        elbow_angle_deg = esp.get_motor_angle(2) + esp.get_motor_angle(1)
+        sin_of_target_shoulder_angle = (target_object_coordinates[2] - Constants.Proportions.length_d1 -
+                                        Constants.Proportions.length_d2*math.sin(math.radians(constnt))) / Constants.Proportions.base_height
+        target_soulder_angle = math.degrees(
+            math.asin(sin_of_target_shoulder_angle))
+        target_elbow_angle = constnt - target_soulder_angle
+        angle_to_turn_shoulder = target_soulder_angle - shoulder_angle
+        angle_to_turn_elbow = target_elbow_angle - elbow_angle_deg
+        return angle_to_turn_shoulder, angle_to_turn_elbow
+    except:
+        return None, None
