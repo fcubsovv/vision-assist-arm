@@ -4,6 +4,7 @@
 > **Authors:** Kirill Sapego, Sofia Uryvaeva  
 > **Institution:** National Children's Technopark, Robotics Department (Minsk, 2025)  
 > **Supervisors:** S. S. Prokhorovich, V. V. Dubatovka, Y. N. Matrunchik
+> **Period** June 2025
 
 An autonomous, modular 5-DOF anthropomorphic robotic manipulator powered by **Raspberry Pi 4B (8 GB)** and **ESP32**, combining real-time **YOLOv8 NCNN** object detection, **OpenCV**, **voice command recognition**, and **ultrasonic distance sensing** with statistical error filtering.
 
@@ -258,8 +259,8 @@ Communication between Raspberry Pi (`/dev/ttyS0`) and ESP32 (`Serial2`, pins 16/
 1. Enable UART serial port in `raspi-config` (`Interface Options` → `Serial Port` → disable login shell, enable hardware serial).
 2. Clone the repository and install Python dependencies:
    ```bash
-   git clone https://github.com/<your-username>/<repo-name>.git
-   cd <repo-name>
+   git clone https://github.com/fcubsovv/vision-assist-arm.git
+   cd vision-assist-arm
    pip install opencv-python ultralytics pyserial RPi.GPIO numpy
    ```
 3. Export or download the **YOLOv8 NCNN** model optimized for ARM Cortex-A72 (tested against YOLOv8, YOLOv10, and YOLOv11 — YOLOv8 NCNN provides the best FPS/accuracy trade-off on Raspberry Pi 4).
