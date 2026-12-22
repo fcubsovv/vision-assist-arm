@@ -3,8 +3,8 @@
 > **Research Project:** *"Computer-Vision-Based Robotic Manipulator Replacing Human Vegetative Functions"*  
 > **Authors:** Kirill Sapego, Sofia Uryvaeva  
 > **Institution:** National Children's Technopark, Robotics Department (Minsk, 2025)  
-> **Supervisors:** S. S. Prokhorovich, V. V. Dubatovka, Y. N. Matrunchik
-> **Period** June 2025
+> **Supervisors:** S. S. Prokhorovich, V. V. Dubatovka, Y. N. Matrunchik  
+> **Period:** June 2025
 
 An autonomous, modular 5-DOF anthropomorphic robotic manipulator powered by **Raspberry Pi 4B (8 GB)** and **ESP32**, combining real-time **YOLOv8 NCNN** object detection, **OpenCV**, **voice command recognition**, and **ultrasonic distance sensing** with statistical error filtering.
 
